@@ -4,8 +4,49 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app が見つかりません');
 
 const PREFECTURES = ['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県','新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県'];
-const MODES = ['JR・私鉄','地下鉄','路面電車','路線バス','高速バス','コミュニティバス','デマンド交通','タクシー','船舶・フェリー','航空','シェアサイクル','レンタサイクル','カーシェア','徒歩・自転車'];
-const FACILITIES = ['駅','バス停','空港','港湾','タクシー乗り場','駐車場','駐輪場','充電施設','レンタカー','カーシェア','シェアサイクル','道の駅','交通案内所'];
+
+interface CategoryInfo { name: string; overview: string; confirmed: string; sourceName: string; sourceUrl: string }
+const RAIL_BUREAU = { sourceName: '国土交通省 鉄道局', sourceUrl: 'http://www.mlit.go.jp/about/file000079.html' };
+const PLATEAU_RAIL = { sourceName: '国土交通省 PLATEAU「交通（鉄道）モデル」', sourceUrl: 'https://www.mlit.go.jp/plateaudocument/toc4/toc4_04/' };
+const KYUSHU_TRANSPORT = { sourceName: '国土交通省 九州運輸局「交通空白」解消に向けた九州管内取組事例集', sourceUrl: 'https://wwwtb.mlit.go.jp/kyushu/content/000352779.pdf' };
+const AIRPORT_LIST = { sourceName: '国土交通省 航空局「空港一覧」', sourceUrl: 'https://www.mlit.go.jp/koku/15_bf_000310.html' };
+const SHARE_CYCLE = { sourceName: '国土交通省 都市局「公共交通とシェアサイクル」（令和6年3月）', sourceUrl: 'https://www.mlit.go.jp/toshi/content/001736789.pdf' };
+const CAR_SHARE = { sourceName: '国土交通省 関東地方整備局「路上カーシェアステーション設置のための東京版ガイドライン」', sourceUrl: 'https://www.ktr.mlit.go.jp/ktr_content/content/000955646.pdf' };
+const BICYCLE = { sourceName: '国土交通省 GOOD CYCLE JAPAN「自転車利用環境について」', sourceUrl: 'https://www.mlit.go.jp/road/bicycleuse/good-cycle-japan/plan/action1/' };
+const MICHI = { sourceName: '国土交通省 近畿地方整備局「道の駅とは」', sourceUrl: 'https://www.kkr.mlit.go.jp/road/michi_no_eki/about.html' };
+const TAXI = { sourceName: '国土交通省 九州運輸局「タクシー事業を始めるには」', sourceUrl: 'https://wwwtb.mlit.go.jp/kyushu/gyoumu/jidousya_k/file13b.htm' };
+
+const MODES: CategoryInfo[] = [
+  { name: 'JR・私鉄', overview: '専用の通路にレールを敷き、車両を運行する鉄道です。', confirmed: '国土交通省鉄道局は、鉄道の高速化、都市鉄道の整備、駅の乗換え利便向上とバリアフリー化を施策として示しています。本サイトの実データ検索には駅10,234件・路線606件（国土数値情報・鉄道データ2025年度版）を掲載しています。', ...RAIL_BUREAU },
+  { name: '地下鉄', overview: '主に地下を走る高速鉄道で、都市内の大量輸送を担います。', confirmed: '国土交通省の鉄道モデルでは、地下鉄は地方公共団体及び東京地下鉄（株）等が管理する地下高速鉄道と定義されています。鉄道局は都市鉄道整備の中で地下鉄やLRTの整備を進めるとしています。', ...PLATEAU_RAIL },
+  { name: '路面電車', overview: '道路上に線路を敷設し、路面上から直接乗り降りできる車両が運行される鉄道です。', confirmed: '国土交通省の鉄道モデルに上記の定義が示されています。鉄道局はLRT（新世代路面電車）の整備を都市鉄道施策の一つに挙げています。', ...PLATEAU_RAIL },
+  { name: '路線バス', overview: '路線やバス停、運行時刻を定めて定時・定路線で運行するバスです。', confirmed: '九州運輸局の事例集では、通勤・通学・通院など地域住民の生活に欠かせない公共交通機関と位置付けられています。', ...KYUSHU_TRANSPORT },
+  { name: '高速バス', overview: '長距離を、停車する停留所を限定して運行する乗合バスです。', confirmed: '国土交通省の通達では、高速乗合バスは「専ら一の市町村（特別区を含む。）の区域を超え、かつ、その長さが概ね50キロメートル以上の路線において、停車する停留所を限定して運行する」ものと説明されています。', sourceName: '国土交通省「高速乗合バスの管理の受委託について」', sourceUrl: 'https://www.mlit.go.jp/jidosha/content/001493681.pdf' },
+  { name: 'コミュニティバス', overview: '路線バスで対応しきれないニーズに応えるため、市町村が主体的に計画するバスです。', confirmed: '九州運輸局の事例集では、市町村が主体的に運行内容を設計・計画し、交通事業者に運行を委託して定時・定路線で運行するバスと説明されています。', ...KYUSHU_TRANSPORT },
+  { name: 'デマンド交通', overview: '予約に応じて経路やダイヤを決めて運行する、予約型の乗合交通です。', confirmed: '九州運輸局の事例集では、乗合タクシー・デマンドバスは定時・定路線型からデマンド型（予約に応じて運行）まで多様な形態があり、予約を受けてAIでルートを決定する「AIデマンド交通」もあると説明されています。', ...KYUSHU_TRANSPORT },
+  { name: 'タクシー', overview: 'ドアツードアできめ細かいサービスを提供する公共交通機関です。', confirmed: '道路運送法では「一般乗用旅客自動車運送事業」といい、一個の契約により乗車定員10人以下の自動車を貸し切って旅客を運送する事業と規定されています。事業には地方運輸局長の許可が必要です。', ...TAXI },
+  { name: '船舶・フェリー', overview: '定期航路で旅客を運ぶ旅客船・フェリーです。離島や海峡を結ぶ路線が全国にあります。', confirmed: '国土交通省は、定期航路でホームページのある旅客船・フェリー事業者を地域別に一覧化しています。事業者所在地別に分けているため、出発港だけでなく到着港の都道府県の情報も確認するよう案内されています。', sourceName: '国土交通省 海事「旅客船・フェリー事業者の運航情報」', sourceUrl: 'https://www.mlit.go.jp/maritime/bosai_shipslink.html' },
+  { name: '航空', overview: '空港を拠点に航空機で旅客を運ぶ交通手段です。', confirmed: '国土交通省航空局の空港一覧（令和8年9月1日現在）では、拠点空港28、地方管理空港54、その他の空港7、共用空港8と分類されています。本サイトの実データ検索には空港・飛行場108件（国土数値情報・空港データ2021年度版）を掲載しています。', ...AIRPORT_LIST },
+  { name: 'シェアサイクル', overview: '自転車を共同利用する交通システムで、拠点（ポート）で借りて別のポートで返却できます。', confirmed: '国土交通省の調査では、シェアサイクルの本格導入都市数は令和4年度末時点で305都市とされています。駅やバス停付近へのポート配置や、MaaSアプリとの連携も進められています。', ...SHARE_CYCLE },
+  { name: 'レンタサイクル', overview: '自転車を賃貸して利用するサービスで、観光地や駅周辺などで提供されています。', confirmed: '国土交通省は「コミュニティサイクル」「レンタサイクル」等の名称で自転車を賃貸する事業の用に供されている自転車駐車場について、シェアサイクルポートと同様に自転車駐車場の一形態として扱う考え方を示しています。', ...SHARE_CYCLE },
+  { name: 'カーシェア', overview: '1台の自動車を複数の利用者（会員）が共同で利用する自動車の利用形態です。', confirmed: '国土交通省関東地方整備局のガイドラインに上記の定義が示され、駅やバス停など公共交通の結節点へのステーション配置により、公共交通を補完する交通手段としての価値が高まるとされています。', ...CAR_SHARE },
+  { name: '徒歩・自転車', overview: '近距離移動の基本となる手段で、公共交通との組み合わせでも重要です。', confirmed: '国土交通省は、自転車利用者が安全で快適に利用でき、歩行者を中心としたすべての道路利用者と共存できるよう、自転車通行空間や自転車駐車場など良好な自転車利用環境の実現を目指すとしています。', ...BICYCLE },
+];
+const FACILITIES: CategoryInfo[] = [
+  { name: '駅', overview: '鉄道の乗降と、バス・自転車など他手段への乗換えの結節点です。', confirmed: '本サイトの実データ検索には駅10,234件・路線606件（国土数値情報・鉄道データ2025年度版）を掲載しています。国土交通省鉄道局は、駅の乗換え利便向上（シームレス化）とエレベーター・エスカレーター等のバリアフリー化への支援を示しています。', ...RAIL_BUREAU },
+  { name: 'バス停', overview: '路線バス・コミュニティバスの乗降場所です。', confirmed: '国土数値情報「バス停留所データ」2022年度版は、全国のバス停留所の位置・名称・区分（民間路線バス、公営路線バス、コミュニティバス）・事業者名・バス系統を整備したもので、利用条件はCC BY 4.0です。デマンドバスと高速バスの停留所は整備対象から除外されています。', sourceName: '国土交通省 国土数値情報「バス停留所データ」', sourceUrl: 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-2022.html' },
+  { name: '空港', overview: '航空機の離着陸と旅客の乗降を行う施設です。', confirmed: '国土交通省航空局の空港一覧では拠点空港・地方管理空港・その他の空港・共用空港に分類されています。本サイトの実データ検索には空港・飛行場108件（国土数値情報・空港データ2021年度版、運用時間・定期便・滑走路等は2021年時点）を掲載しています。', ...AIRPORT_LIST },
+  { name: '港湾', overview: '船舶の発着と旅客・貨物の取扱いを行う施設です。', confirmed: '港湾法により、港湾管理者となることができるのは地方公共団体等に限定されています。港湾は国際戦略港湾・国際拠点港湾・重要港湾・地方港湾に区分されます。', sourceName: '国土交通省 九州地方整備局 港湾空港部「海とみなとの相談窓口」', sourceUrl: 'https://www.pa.qsr.mlit.go.jp/qa/index.html' },
+  { name: 'タクシー乗り場', overview: 'タクシーに乗車するための待機・乗車場所です。駅や空港など交通結節点に設けられることがあります。', confirmed: 'タクシー事業は道路運送法の「一般乗用旅客自動車運送事業」で、乗車定員10人以下の自動車を貸し切って旅客を運送する事業です。乗り場の位置や利用方法は施設・地域ごとに異なるため、各施設や事業者の公式案内で確認してください。', ...TAXI },
+  { name: '駐車場', overview: '自動車を駐車するための施設で、路上駐車場と路外駐車場に区分されます。', confirmed: '駐車場法では、路上駐車場は駐車場整備地区内の道路の路面に区画を限って設置される施設、路外駐車場は道路の路面外に設置される施設と定義されています。面積500平方メートル以上の路外駐車場には構造・設備の技術的基準が適用されます。', sourceName: 'e-Gov法令検索「駐車場法」', sourceUrl: 'https://laws.e-gov.go.jp/law/332AC0000000106?occasion_date=20241118' },
+  { name: '駐輪場', overview: '自転車を駐車するための施設（自転車駐車場）です。', confirmed: '国土交通省は、多様な自転車や地域の駐輪ニーズに応じた自転車駐車場の整備を推進し、鉄道駅等の周辺など自転車と公共交通の結節点における整備や利用率向上に向けた取組を示しています。', ...BICYCLE },
+  { name: '充電施設', overview: '電気自動車（EV）やプラグインハイブリッド自動車（PHEV）に充電する設備です。', confirmed: '経済産業省の資料では、充電は自宅等での「基礎充電」、高速道路SA/PA・道の駅・コンビニなどでの「経路充電」、商業施設・宿泊施設などでの「目的地充電」に分けられ、急速充電器と普通充電器を組み合わせた整備が重要とされています。', sourceName: '経済産業省自動車課「充電インフラの普及に向けた取組について」', sourceUrl: 'https://www8.cao.go.jp/kisei-kaikaku/kisei/conference/energy/20221111/221111energy13.pdf' },
+  { name: 'レンタカー', overview: '自家用自動車を有償で貸し渡すサービスです。', confirmed: '自家用自動車を業として有償で貸し渡す（レンタカー事業を行う）には、国土交通大臣の許可が必要です。法令上の正式な用語は「自家用自動車有償貸渡業」です。', sourceName: '国土交通省 中部運輸局「レンタカー事業」', sourceUrl: 'https://wwwtb.mlit.go.jp/chubu/jikou/rentacar/index.html' },
+  { name: 'カーシェア', overview: '会員が共同利用する自動車の貸出・返却を行うステーションです。', confirmed: '国土交通省関東地方整備局のガイドラインでは、カーシェアリングは1台の自動車を複数の利用者（会員）が共同で利用する形態、ステーションはその貸出・返却を行う場所と定義されています。', ...CAR_SHARE },
+  { name: 'シェアサイクル', overview: 'シェアサイクルの自転車を貸出・返却する拠点（ポート）です。', confirmed: '国土交通省の資料では、シェアサイクルは公共性を有する交通手段と位置付けられ、駅やバス停付近に計画的にサイクルポートを配置することを地域公共交通計画に位置付ける動きが紹介されています。', ...SHARE_CYCLE },
+  { name: '道の駅', overview: '休憩機能・情報発信機能・地域連携機能を併せ持つ休憩施設です。', confirmed: '国土交通省近畿地方整備局の説明では、24時間利用可能な駐車場やトイレ、道路情報や地域情報を提供する案内・サービス施設などが備えられ、原則として案内人がいて道路や地域の情報を提供するとされています。', ...MICHI },
+  { name: '交通案内所', overview: '道路・地域・交通に関する情報を案内する窓口です。道の駅や駅などに設けられることがあります。', confirmed: '道の駅の案内・サービス施設については、原則として案内人がいて道路や地域の情報を提供するものと国土交通省が説明しています。案内所ごとの営業時間や対応内容は施設ごとに異なるため、各施設の公式案内で確認してください。', ...MICHI },
+];
 
 const SOURCES = [
   { name: '国土交通省', url: 'https://www.mlit.go.jp/', note: '交通政策・公共交通の公式情報' },
@@ -97,7 +138,7 @@ function renderHome(): void {
   root.replaceChildren(page);
 }
 
-function categorySearch(title: string, lead: string, items: string[], placeholder: string): void {
+function categorySearch(title: string, lead: string, items: CategoryInfo[], placeholder: string): void {
   const page = el('section', '');
   page.append(el('h1', '', title), notice(), el('p', '', lead));
   const search = el('input', 'input');
@@ -108,10 +149,15 @@ function categorySearch(title: string, lead: string, items: string[], placeholde
   const draw = () => {
     list.replaceChildren();
     const q = search.value.trim();
-    for (const item of items.filter((i) => !q || i.includes(q))) {
+    for (const item of items.filter((i) => !q || `${i.name}${i.overview}${i.confirmed}`.includes(q))) {
       const card = el('article', 'card');
-      card.append(el('h3', '', item), el('p', '', '路線・時刻表・運賃情報：未取得（公式ページで確認）'),
-        el('p', 'meta', '出典・更新日時：未確認。運行情報は公式発表を確認してください。'));
+      const link = el('a', 'button secondary', '公式ページを開く');
+      link.href = item.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      card.append(el('h3', '', item.name),
+        el('p', '', `概要：${item.overview}`),
+        el('p', '', `確認した内容：${item.confirmed}`),
+        el('p', 'meta', `出典：${item.sourceName}（${item.sourceUrl}）／確認日：2026-12-20／確認状態：公式情報で確認`),
+        link);
       list.append(card);
     }
     if (!list.children.length) list.append(el('p', '', '該当する項目がありません。'));
@@ -154,7 +200,7 @@ function dataAttribution(): HTMLElement {
     el('h3', '', '出典・利用条件・取得日'),
     el('p', '', '駅・路線：『国土数値情報（鉄道データ）』（国土交通省）2025年度版を加工して作成。利用条件：CC BY 4.0。取得日：2026-12-20。駅位置は駅形状（線）の中心点です。'),
     el('p', '', '空港：『国土数値情報（空港データ）』（国土交通省）2021年度版（2021年12月31日時点）を加工して作成。利用条件：国土数値情報利用約款（商用可）。取得日：2026-12-20。運用時間・定期便・滑走路等は2021年時点の値で、現在の運行状況ではありません。最新情報は公式発表を確認してください。'),
-    el('p', 'meta', '運行状況・運賃・所要時間はこのデータに含まれません（未取得）。推測で確定せず、公式情報で確認してください。'),
+    el('p', 'meta', '運行状況・運賃・所要時間はこのデータに含まれていません。推測で確定せず、公式情報で確認してください。'),
   );
   return box;
 }
@@ -292,34 +338,49 @@ function renderData(): void {
 }
 
 function renderSearch(): void {
-  categorySearch('全国交通情報検索', '公的データの自動取得は利用条件確認後に段階実装します。データが不足する比較項目は未確認と表示します。', MODES, '移動手段で検索（例：バス）');
+  categorySearch('全国交通情報検索', '移動手段ごとの概要と、公式情報で確認した内容を掲載しています。未確認項目：個別の路線・時刻表・運賃・運行状況は事業者・地域・日時ごとに異なるため本サイトでは未確認です（推測で確定せず、各事業者の公式発表で確認してください）。', MODES, '移動手段で検索（例：バス）');
 }
 
 function renderFacilities(): void {
-  categorySearch('交通施設検索', 'バリアフリー設備は公式情報で確認できた場合に表示します。', FACILITIES, '施設の種類で検索（例：駅）');
+  categorySearch('交通施設検索', '交通施設ごとの概要と、公式情報で確認した内容を掲載しています。未確認項目：個別施設の営業時間・料金・空き状況・バリアフリー設備は施設ごとに異なるため本サイトでは未確認です（各施設の公式案内で確認してください）。', FACILITIES, '施設の種類で検索（例：駅）');
 }
 
 function renderRegions(): void {
   const page = el('section', '');
   page.append(el('h1', '', '地域別交通情報'), notice(),
-    el('p', '', '地方の交通空白地域や地域公共交通の維持・改善を重視します。交通利便性の指標は算出方法と更新日を公開し、地域の優劣を断定しません。'));
+    el('p', '', '都道府県ごとに、本サイトの実データ（国土数値情報・空港データ2021年度版、全108件）に掲載された空港・飛行場を表示します。未確認項目：鉄道駅・バスの都道府県別件数は、現在の実データに都道府県の項目がないため未確認です（駅・路線は実データ検索で駅名・路線名・運営会社から検索できます）。交通利便性の優劣は断定しません。'));
   const search = el('input', 'input');
   search.placeholder = '都道府県名で検索';
   search.setAttribute('aria-label', '都道府県名で検索');
   const list = el('div', 'card-grid');
-  const draw = () => {
-    list.replaceChildren();
-    for (const pref of PREFECTURES.filter((p) => p.includes(search.value.trim()))) {
-      const card = el('article', 'card');
-      card.append(el('h3', '', pref), el('p', '', '鉄道・バス・地域交通情報：未取得（公式ページで確認）'));
-      list.append(card);
-    }
-    if (!list.children.length) list.append(el('p', '', '該当する都道府県がありません。'));
-  };
-  search.addEventListener('input', draw);
-  draw();
+  list.append(el('p', '', 'データを読み込んでいます…'));
   page.append(search, list);
   root.replaceChildren(page);
+  loadAirports().then((airports) => {
+    const draw = () => {
+      list.replaceChildren();
+      const q = search.value.trim();
+      for (const pref of PREFECTURES.filter((p) => p.includes(q))) {
+        const rows = airports.rows.filter((r) => r.pref === pref);
+        const card = el('article', 'card');
+        const link = el('a', 'button secondary', '実データ検索を開く');
+        link.href = '#/data';
+        card.append(el('h3', '', pref),
+          el('p', '', rows.length
+            ? `概要：この都道府県の空港・飛行場は実データに${rows.length}件掲載されています（${rows.map((r) => r.name).join('、')}）。`
+            : '概要：この都道府県の空港・飛行場は、実データ（2021年時点・全108件）には掲載がありません。'),
+          el('p', '', '確認した内容：空港名・都道府県は国土数値情報（空港データ）2021年度版（2021年12月31日時点）に基づきます。現在の運行状況ではありません。'),
+          el('p', 'meta', '出典：国土交通省 国土数値情報（空港データ）／確認日：2026-12-20／確認状態：公式情報で確認'),
+          link);
+        list.append(card);
+      }
+      if (!list.children.length) list.append(el('p', '', '該当する都道府県がありません。'));
+    };
+    search.addEventListener('input', draw);
+    draw();
+  }).catch(() => {
+    list.replaceChildren(el('p', '', 'データの読み込みに失敗しました。時間をおいて再読み込みしてください。'));
+  });
 }
 
 function renderBookmarks(): void {
@@ -384,7 +445,7 @@ function renderAi(): void {
     event.preventDefault();
     const q = input.value.trim();
     result.replaceChildren(
-      el('h3', '', '確認項目の整理（AI参考・未確認）'),
+      el('h3', '', '確認項目の整理（AI参考・公式情報ではありません）'),
       el('p', '', `相談内容：${q}`),
       el('p', '', '確認すること：出発地・到着地、出発日時、運賃、所要時間、乗換回数、徒歩距離、バリアフリー条件、予約の必要性、公式運行情報の更新時刻。'),
       el('p', 'meta', '以下の指示文をブラウザ版AIに貼り付けると、移動計画の整理補助に使えます。運行状況や運賃を推測で確定させないでください。'),
