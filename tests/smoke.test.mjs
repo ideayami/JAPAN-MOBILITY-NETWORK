@@ -27,3 +27,13 @@ test('カテゴリカードに公式確認情報がある', () => {
   assert.doesNotMatch(main, /鉄道・バス・地域交通情報：未取得/);
   for (const name of ['高速バス','デマンド交通','船舶・フェリー','充電施設','道の駅','交通案内所']) assert.match(main, new RegExp(name));
 });
+test('バス停実データと出典表示がある', () => {
+  assert.match(main, /バス停留所278,515件/);
+  assert.match(main, /国土数値情報（バス停留所データ）/);
+  assert.match(main, /data\/bus-index\.json/);
+  assert.match(main, /data\/bus\/\$\{code\}\.json/);
+  const idx = JSON.parse(readFileSync(new URL('../public/data/bus-index.json', import.meta.url), 'utf8'));
+  assert.equal(idx.meta.count, 278515);
+  assert.equal(idx.prefs.length, 47);
+  assert.equal(idx.prefs.reduce((a, x) => a + x.count, 0), 278515);
+});

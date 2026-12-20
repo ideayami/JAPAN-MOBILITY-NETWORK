@@ -20,7 +20,7 @@ const MODES: CategoryInfo[] = [
   { name: 'JR・私鉄', overview: '専用の通路にレールを敷き、車両を運行する鉄道です。', confirmed: '国土交通省鉄道局は、鉄道の高速化、都市鉄道の整備、駅の乗換え利便向上とバリアフリー化を施策として示しています。本サイトの実データ検索には駅10,234件・路線606件（国土数値情報・鉄道データ2025年度版）を掲載しています。', ...RAIL_BUREAU },
   { name: '地下鉄', overview: '主に地下を走る高速鉄道で、都市内の大量輸送を担います。', confirmed: '国土交通省の鉄道モデルでは、地下鉄は地方公共団体及び東京地下鉄（株）等が管理する地下高速鉄道と定義されています。鉄道局は都市鉄道整備の中で地下鉄やLRTの整備を進めるとしています。', ...PLATEAU_RAIL },
   { name: '路面電車', overview: '道路上に線路を敷設し、路面上から直接乗り降りできる車両が運行される鉄道です。', confirmed: '国土交通省の鉄道モデルに上記の定義が示されています。鉄道局はLRT（新世代路面電車）の整備を都市鉄道施策の一つに挙げています。', ...PLATEAU_RAIL },
-  { name: '路線バス', overview: '路線やバス停、運行時刻を定めて定時・定路線で運行するバスです。', confirmed: '九州運輸局の事例集では、通勤・通学・通院など地域住民の生活に欠かせない公共交通機関と位置付けられています。', ...KYUSHU_TRANSPORT },
+  { name: '路線バス', overview: '路線やバス停、運行時刻を定めて定時・定路線で運行するバスです。', confirmed: '九州運輸局の事例集では、通勤・通学・通院など地域住民の生活に欠かせない公共交通機関と位置付けられています。本サイトの実データ検索にはバス停留所278,515件・事業者1,445件（国土数値情報・バス停留所データ2022年度版、概ね2022年8月時点）を都道府県別に掲載しています。', ...KYUSHU_TRANSPORT },
   { name: '高速バス', overview: '長距離を、停車する停留所を限定して運行する乗合バスです。', confirmed: '国土交通省の通達では、高速乗合バスは「専ら一の市町村（特別区を含む。）の区域を超え、かつ、その長さが概ね50キロメートル以上の路線において、停車する停留所を限定して運行する」ものと説明されています。', sourceName: '国土交通省「高速乗合バスの管理の受委託について」', sourceUrl: 'https://www.mlit.go.jp/jidosha/content/001493681.pdf' },
   { name: 'コミュニティバス', overview: '路線バスで対応しきれないニーズに応えるため、市町村が主体的に計画するバスです。', confirmed: '九州運輸局の事例集では、市町村が主体的に運行内容を設計・計画し、交通事業者に運行を委託して定時・定路線で運行するバスと説明されています。', ...KYUSHU_TRANSPORT },
   { name: 'デマンド交通', overview: '予約に応じて経路やダイヤを決めて運行する、予約型の乗合交通です。', confirmed: '九州運輸局の事例集では、乗合タクシー・デマンドバスは定時・定路線型からデマンド型（予約に応じて運行）まで多様な形態があり、予約を受けてAIでルートを決定する「AIデマンド交通」もあると説明されています。', ...KYUSHU_TRANSPORT },
@@ -34,7 +34,7 @@ const MODES: CategoryInfo[] = [
 ];
 const FACILITIES: CategoryInfo[] = [
   { name: '駅', overview: '鉄道の乗降と、バス・自転車など他手段への乗換えの結節点です。', confirmed: '本サイトの実データ検索には駅10,234件・路線606件（国土数値情報・鉄道データ2025年度版）を掲載しています。国土交通省鉄道局は、駅の乗換え利便向上（シームレス化）とエレベーター・エスカレーター等のバリアフリー化への支援を示しています。', ...RAIL_BUREAU },
-  { name: 'バス停', overview: '路線バス・コミュニティバスの乗降場所です。', confirmed: '国土数値情報「バス停留所データ」2022年度版は、全国のバス停留所の位置・名称・区分（民間路線バス、公営路線バス、コミュニティバス）・事業者名・バス系統を整備したもので、利用条件はCC BY 4.0です。デマンドバスと高速バスの停留所は整備対象から除外されています。', sourceName: '国土交通省 国土数値情報「バス停留所データ」', sourceUrl: 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-2022.html' },
+  { name: 'バス停', overview: '路線バス・コミュニティバスの乗降場所です。', confirmed: '国土数値情報「バス停留所データ」2022年度版は、全国のバス停留所の位置・名称・区分（民間路線バス、公営路線バス、コミュニティバス）・事業者名・バス系統を整備したもので、利用条件はCC BY 4.0です。デマンドバスは整備対象から除外されています。本サイトの実データ検索には全278,515件（事業者1,445件）を都道府県別に掲載しています（概ね2022年8月時点。現在の運行状況ではありません）。', sourceName: '国土交通省 国土数値情報「バス停留所データ」', sourceUrl: 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-2022.html' },
   { name: '空港', overview: '航空機の離着陸と旅客の乗降を行う施設です。', confirmed: '国土交通省航空局の空港一覧では拠点空港・地方管理空港・その他の空港・共用空港に分類されています。本サイトの実データ検索には空港・飛行場108件（国土数値情報・空港データ2021年度版、運用時間・定期便・滑走路等は2021年時点）を掲載しています。', ...AIRPORT_LIST },
   { name: '港湾', overview: '船舶の発着と旅客・貨物の取扱いを行う施設です。', confirmed: '港湾法により、港湾管理者となることができるのは地方公共団体等に限定されています。港湾は国際戦略港湾・国際拠点港湾・重要港湾・地方港湾に区分されます。', sourceName: '国土交通省 九州地方整備局 港湾空港部「海とみなとの相談窓口」', sourceUrl: 'https://www.pa.qsr.mlit.go.jp/qa/index.html' },
   { name: 'タクシー乗り場', overview: 'タクシーに乗車するための待機・乗車場所です。駅や空港など交通結節点に設けられることがあります。', confirmed: 'タクシー事業は道路運送法の「一般乗用旅客自動車運送事業」で、乗車定員10人以下の自動車を貸し切って旅客を運送する事業です。乗り場の位置や利用方法は施設・地域ごとに異なるため、各施設や事業者の公式案内で確認してください。', ...TAXI },
@@ -118,7 +118,7 @@ function renderHome(): void {
   page.append(el('h1', '', '日本全国の移動を、つなぐ'), notice());
   const grid = el('div', 'card-grid');
   const cards: Array<[string, string, string]> = [
-    ['実データ検索', '全国の駅10,234件・路線606件・空港108件を検索（国土数値情報）', '#/data'],
+    ['実データ検索', '全国の駅10,234件・路線606件・空港108件・バス停278,515件を検索（国土数値情報）', '#/data'],
     ['交通情報検索', '移動手段・キーワードで検索', '#/search'],
     ['交通施設検索', '駅・バス停・空港・港湾など', '#/facilities'],
     ['地域別交通情報', '47都道府県の交通情報', '#/regions'],
@@ -183,11 +183,29 @@ interface StationData { meta: { source: string; license: string; fetched: string
 interface AirportRow { name: string; pref: string; type: number; status: string; installer: number; manager: number; open: string; close: string; regular: number; runwayLen: string; runwayWid: string; lat: number | null; lon: number | null }
 interface AirportData { meta: { source: string; license: string; fetched: string; count: number }; rows: AirportRow[] }
 
+const BUS_TYPE: Record<string, string> = { '1': '路線バス（民間）', '2': '路線バス（公営）', '3': 'コミュニティバス', '5': 'その他' };
+interface BusIndex { meta: { source: string; license: string; fetched: string; count: number; operatorCount: number }; prefs: Array<{ code: string; pref: string; count: number; operators: number }> }
+interface BusData { meta: { source: string; license: string; fetched: string; pref: string; count: number }; operators: string[]; routes: string[]; rows: Array<[string, number, number[], string, number, number]> }
+
 let stationDataPromise: Promise<StationData> | null = null;
 let airportDataPromise: Promise<AirportData> | null = null;
 function loadStations(): Promise<StationData> {
   stationDataPromise ??= fetch('data/stations.json').then((r) => { if (!r.ok) throw new Error(`stations.json ${r.status}`); return r.json() as Promise<StationData>; });
   return stationDataPromise;
+}
+let busIndexPromise: Promise<BusIndex> | null = null;
+const busDataCache = new Map<string, Promise<BusData>>();
+function loadBusIndex(): Promise<BusIndex> {
+  busIndexPromise ??= fetch('data/bus-index.json').then((r) => { if (!r.ok) throw new Error(`bus-index.json ${r.status}`); return r.json() as Promise<BusIndex>; });
+  return busIndexPromise;
+}
+function loadBus(code: string): Promise<BusData> {
+  let cached = busDataCache.get(code);
+  if (!cached) {
+    cached = fetch(`data/bus/${code}.json`).then((r) => { if (!r.ok) throw new Error(`bus/${code}.json ${r.status}`); return r.json() as Promise<BusData>; });
+    busDataCache.set(code, cached);
+  }
+  return cached;
 }
 function loadAirports(): Promise<AirportData> {
   airportDataPromise ??= fetch('data/airports.json').then((r) => { if (!r.ok) throw new Error(`airports.json ${r.status}`); return r.json() as Promise<AirportData>; });
@@ -200,6 +218,7 @@ function dataAttribution(): HTMLElement {
     el('h3', '', '出典・利用条件・取得日'),
     el('p', '', '駅・路線：『国土数値情報（鉄道データ）』（国土交通省）2025年度版を加工して作成。利用条件：CC BY 4.0。取得日：2026-12-20。駅位置は駅形状（線）の中心点です。'),
     el('p', '', '空港：『国土数値情報（空港データ）』（国土交通省）2021年度版（2021年12月31日時点）を加工して作成。利用条件：国土数値情報利用約款（商用可）。取得日：2026-12-20。運用時間・定期便・滑走路等は2021年時点の値で、現在の運行状況ではありません。最新情報は公式発表を確認してください。'),
+    el('p', '', 'バス停：『国土数値情報（バス停留所データ）』（国土交通省）2022年度版（概ね2022年8月時点）を加工して作成。利用条件：CC BY 4.0。取得日：2026-12-20。全278,515件・事業者1,445件を都道府県別に掲載しています。デマンドバスは整備対象外で、停留所・系統・事業者は2022年時点の値です。現在の運行状況・時刻表・運賃ではありません。'),
     el('p', 'meta', '運行状況・運賃・所要時間はこのデータに含まれていません。推測で確定せず、公式情報で確認してください。'),
   );
   return box;
@@ -215,16 +234,16 @@ function mapLink(lat: number | null, lon: number | null): HTMLElement {
 
 function renderData(): void {
   const page = el('section', '');
-  page.append(el('h1', '', '実データ検索（駅・路線・空港）'), notice(),
-    el('p', '', '国土交通省「国土数値情報」の公開データを組み込んだ検索です。駅名・路線名・運営会社・空港名・都道府県で絞り込めます。'));
+  page.append(el('h1', '', '実データ検索（駅・路線・空港・バス停）'), notice(),
+    el('p', '', '国土交通省「国土数値情報」の公開データを組み込んだ検索です。駅名・路線名・運営会社・空港名・バス停名・事業者名・都道府県で絞り込めます。バス停は都道府県を選ぶとその県のデータだけを読み込みます。'));
   const controls = el('div', 'row');
   const category = el('select', 'input inline-input');
   category.setAttribute('aria-label', 'データの種類');
-  for (const [v, label] of [['station', '駅'], ['line', '路線'], ['airport', '空港・飛行場']] as const) {
+  for (const [v, label] of [['station', '駅'], ['line', '路線'], ['airport', '空港・飛行場'], ['bus', 'バス停留所']] as const) {
     const o = el('option', '', label); o.value = v; category.append(o);
   }
   const keyword = el('input', 'input');
-  keyword.placeholder = 'キーワード（駅名・路線名・会社名・空港名）';
+  keyword.placeholder = 'キーワード（駅名・路線名・会社名・空港名・バス停名・系統名）';
   keyword.setAttribute('aria-label', 'キーワード');
   const subFilter = el('select', 'input inline-input');
   subFilter.setAttribute('aria-label', '絞り込み');
@@ -240,6 +259,9 @@ function renderData(): void {
 
   let stations: StationData | null = null;
   let airports: AirportData | null = null;
+  let busIndex: BusIndex | null = null;
+  let bus: BusData | null = null;
+  let busCode = '';
   let limit = 200;
 
   const fillSelect = (sel: HTMLSelectElement, allLabel: string, values: string[]) => {
@@ -251,7 +273,10 @@ function renderData(): void {
   };
 
   const setupFilters = () => {
-    if (category.value === 'airport') {
+    if (category.value === 'bus') {
+      fillSelect(subFilter, '都道府県を選択', busIndex ? busIndex.prefs.map((x) => `${x.pref}（${x.count.toLocaleString()}件）`) : []);
+      fillSelect(typeFilter, 'バス区分：すべて', Object.values(BUS_TYPE));
+    } else if (category.value === 'airport') {
       fillSelect(subFilter, '都道府県：すべて', airports ? [...new Set(airports.rows.map((r) => r.pref))] : []);
       fillSelect(typeFilter, '空港種別：すべて', Object.values(AIRPORT_TYPE));
     } else {
@@ -283,7 +308,35 @@ function renderData(): void {
 
   const draw = () => {
     const q = keyword.value.trim();
-    if (category.value === 'airport') {
+    if (category.value === 'bus') {
+      if (!busIndex) return;
+      const sel = busIndex.prefs.find((x) => `${x.pref}（${x.count.toLocaleString()}件）` === subFilter.value);
+      if (!sel) {
+        status.textContent = `バス停留所 全${busIndex.meta.count.toLocaleString()}件・事業者${busIndex.meta.operatorCount.toLocaleString()}件（${busIndex.meta.source}／取得日：${busIndex.meta.fetched}）。都道府県を選択してください。`;
+        drawTable(['都道府県', 'バス停留所数', '事業者数'], busIndex.prefs.map((x) => [x.pref, x.count.toLocaleString(), x.operators.toLocaleString()]));
+        return;
+      }
+      if (busCode !== sel.code) {
+        busCode = sel.code; bus = null;
+        status.textContent = `${sel.pref}のバス停データを読み込んでいます…`;
+        loadBus(sel.code).then((d) => { if (busCode === sel.code) { bus = d; draw(); } })
+          .catch((e: unknown) => { status.textContent = `データの読み込みに失敗しました（未取得）：${e instanceof Error ? e.message : String(e)}`; });
+        return;
+      }
+      if (!bus) return;
+      const rows = bus.rows.filter((r) => {
+        const op = bus!.operators[r[1]] ?? '';
+        const routeNames = r[2].map((i) => bus!.routes[i] ?? '');
+        return (!q || r[0].includes(q) || op.includes(q) || routeNames.some((n) => n.includes(q))) &&
+          (!typeFilter.value || r[3].split(',').some((c) => BUS_TYPE[c] === typeFilter.value));
+      });
+      status.textContent = `${bus.meta.pref}のバス停留所 ${rows.length.toLocaleString()}件（全${bus.meta.count.toLocaleString()}件中）／出典：${bus.meta.source}／取得日：${bus.meta.fetched}／2022年時点`;
+      drawTable(['バス停名', '都道府県', '事業者名', 'バス系統', 'バス区分', '緯度・経度', '位置'],
+        rows.map((r) => [r[0], bus!.meta.pref, bus!.operators[r[1]] ?? '未確認',
+          r[2].map((i) => bus!.routes[i] ?? '').filter(Boolean).join('、') || '未確認',
+          r[3].split(',').map((c) => BUS_TYPE[c] ?? '未確認').join('、'),
+          `${r[4]}, ${r[5]}`, mapLink(r[4], r[5])]));
+    } else if (category.value === 'airport') {
       if (!airports) return;
       const rows = airports.rows.filter((r) =>
         (!q || r.name.includes(q) || r.pref.includes(q)) &&
@@ -329,8 +382,8 @@ function renderData(): void {
   typeFilter.addEventListener('change', () => { limit = 200; draw(); });
   moreBtn.addEventListener('click', () => { limit += 200; draw(); });
 
-  Promise.all([loadStations(), loadAirports()]).then(([st, ap]) => {
-    stations = st; airports = ap;
+  Promise.all([loadStations(), loadAirports(), loadBusIndex()]).then(([st, ap, bi]) => {
+    stations = st; airports = ap; busIndex = bi;
     setupFilters(); draw();
   }).catch((e: unknown) => {
     status.textContent = `データの読み込みに失敗しました（未取得）：${e instanceof Error ? e.message : String(e)}`;
@@ -348,7 +401,7 @@ function renderFacilities(): void {
 function renderRegions(): void {
   const page = el('section', '');
   page.append(el('h1', '', '地域別交通情報'), notice(),
-    el('p', '', '都道府県ごとに、本サイトの実データ（国土数値情報・空港データ2021年度版、全108件）に掲載された空港・飛行場を表示します。未確認項目：鉄道駅・バスの都道府県別件数は、現在の実データに都道府県の項目がないため未確認です（駅・路線は実データ検索で駅名・路線名・運営会社から検索できます）。交通利便性の優劣は断定しません。'));
+    el('p', '', '都道府県ごとに、本サイトの実データに掲載された空港・飛行場（国土数値情報・空港データ2021年度版、全108件）とバス停留所数（国土数値情報・バス停留所データ2022年度版、全278,515件）を表示します。未確認項目：鉄道駅の都道府県別件数は、現在の実データに都道府県の項目がないため未確認です（駅・路線は実データ検索で駅名・路線名・運営会社から検索できます）。件数の多寡で交通利便性の優劣は断定しません。'));
   const search = el('input', 'input');
   search.placeholder = '都道府県名で検索';
   search.setAttribute('aria-label', '都道府県名で検索');
@@ -356,12 +409,13 @@ function renderRegions(): void {
   list.append(el('p', '', 'データを読み込んでいます…'));
   page.append(search, list);
   root.replaceChildren(page);
-  loadAirports().then((airports) => {
+  Promise.all([loadAirports(), loadBusIndex()]).then(([airports, busIndex]) => {
     const draw = () => {
       list.replaceChildren();
       const q = search.value.trim();
       for (const pref of PREFECTURES.filter((p) => p.includes(q))) {
         const rows = airports.rows.filter((r) => r.pref === pref);
+        const busPref = busIndex.prefs.find((x) => x.pref === pref);
         const card = el('article', 'card');
         const link = el('a', 'button secondary', '実データ検索を開く');
         link.href = '#/data';
@@ -369,8 +423,9 @@ function renderRegions(): void {
           el('p', '', rows.length
             ? `概要：この都道府県の空港・飛行場は実データに${rows.length}件掲載されています（${rows.map((r) => r.name).join('、')}）。`
             : '概要：この都道府県の空港・飛行場は、実データ（2021年時点・全108件）には掲載がありません。'),
-          el('p', '', '確認した内容：空港名・都道府県は国土数値情報（空港データ）2021年度版（2021年12月31日時点）に基づきます。現在の運行状況ではありません。'),
-          el('p', 'meta', '出典：国土交通省 国土数値情報（空港データ）／確認日：2026-12-20／確認状態：公式情報で確認'),
+          el('p', '', busPref ? `バス停留所：実データに${busPref.count.toLocaleString()}件（事業者${busPref.operators.toLocaleString()}件）掲載されています。` : 'バス停留所：実データへの掲載を確認できませんでした。'),
+          el('p', '', '確認した内容：空港名・都道府県は国土数値情報（空港データ）2021年度版（2021年12月31日時点）、バス停留所数は国土数値情報（バス停留所データ）2022年度版（概ね2022年8月時点）に基づきます。現在の運行状況ではありません。'),
+          el('p', 'meta', '出典：国土交通省 国土数値情報（空港データ・バス停留所データ）／確認日：2026-12-20／確認状態：公式情報で確認'),
           link);
         list.append(card);
       }
