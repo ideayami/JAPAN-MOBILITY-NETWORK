@@ -29,6 +29,7 @@ app.innerHTML = `
       <a class="site-logo" href="#/">JAPAN MOBILITY NETWORK</a>
       <nav class="site-nav" aria-label="メインナビゲーション">
         <a href="#/">トップ</a>
+        <a href="#/data">実データ検索</a>
         <a href="#/search">交通情報検索</a>
         <a href="#/facilities">交通施設</a>
         <a href="#/regions">地域別</a>
@@ -76,6 +77,7 @@ function renderHome(): void {
   page.append(el('h1', '', '日本全国の移動を、つなぐ'), notice());
   const grid = el('div', 'card-grid');
   const cards: Array<[string, string, string]> = [
+    ['実データ検索', '全国の駅10,234件・路線606件・空港108件を検索（国土数値情報）', '#/data'],
     ['交通情報検索', '移動手段・キーワードで検索', '#/search'],
     ['交通施設検索', '駅・バス停・空港・港湾など', '#/facilities'],
     ['地域別交通情報', '47都道府県の交通情報', '#/regions'],
@@ -121,6 +123,172 @@ function categorySearch(title: string, lead: string, items: string[], placeholde
   draw();
   page.append(search, list, sources);
   root.replaceChildren(page);
+}
+
+
+// ---- 実データ（国土数値情報） ----
+const RAILWAY_CLASS: Record<string, string> = { '11': '普通鉄道JR', '12': '普通鉄道', '13': '鋼索鉄道', '14': '懸垂式鉄道', '15': '跨座式鉄道', '16': '案内軌条式鉄道', '21': '軌道', '22': '懸垂式モノレール', '23': '跨座式モノレール', '24': '案内軌条式', '25': '浮上式' };
+const INSTITUTION: Record<string, string> = { '1': 'JRの新幹線', '2': 'JR在来線', '3': '公営鉄道', '4': '民営鉄道', '5': '第三セクター' };
+const AIRPORT_TYPE: Record<string, string> = { '1': '拠点空港（会社管理）', '2': '拠点空港（国管理）', '3': '拠点空港（特定地方管理）', '4': '地方管理空港', '5': 'その他の空港', '6': '共用空港' };
+const AIRPORT_ADMIN: Record<string, string> = { '1': '国土交通大臣', '2': '防衛大臣', '3': '米軍', '4': '株式会社', '5': '都道府県', '6': '市町村', '7': '運輸大臣', '8': '防衛庁長官', '9': '公団' };
+const REGULAR_FLIGHT: Record<string, string> = { '1': 'ジェット定期便あり', '2': 'プロペラ定期便あり', '3': '定期便なし' };
+
+interface StationData { meta: { source: string; license: string; fetched: string; count: number; lineCount: number }; lines: Array<[string, string, string, string]>; rows: Array<[string, number, number, number]> }
+interface AirportRow { name: string; pref: string; type: number; status: string; installer: number; manager: number; open: string; close: string; regular: number; runwayLen: string; runwayWid: string; lat: number | null; lon: number | null }
+interface AirportData { meta: { source: string; license: string; fetched: string; count: number }; rows: AirportRow[] }
+
+let stationDataPromise: Promise<StationData> | null = null;
+let airportDataPromise: Promise<AirportData> | null = null;
+function loadStations(): Promise<StationData> {
+  stationDataPromise ??= fetch('data/stations.json').then((r) => { if (!r.ok) throw new Error(`stations.json ${r.status}`); return r.json() as Promise<StationData>; });
+  return stationDataPromise;
+}
+function loadAirports(): Promise<AirportData> {
+  airportDataPromise ??= fetch('data/airports.json').then((r) => { if (!r.ok) throw new Error(`airports.json ${r.status}`); return r.json() as Promise<AirportData>; });
+  return airportDataPromise;
+}
+
+function dataAttribution(): HTMLElement {
+  const box = el('div', 'card notice');
+  box.append(
+    el('h3', '', '出典・利用条件・取得日'),
+    el('p', '', '駅・路線：『国土数値情報（鉄道データ）』（国土交通省）2025年度版を加工して作成。利用条件：CC BY 4.0。取得日：2026-12-20。駅位置は駅形状（線）の中心点です。'),
+    el('p', '', '空港：『国土数値情報（空港データ）』（国土交通省）2021年度版（2021年12月31日時点）を加工して作成。利用条件：国土数値情報利用約款（商用可）。取得日：2026-12-20。運用時間・定期便・滑走路等は2021年時点の値で、現在の運行状況ではありません。最新情報は公式発表を確認してください。'),
+    el('p', 'meta', '運行状況・運賃・所要時間はこのデータに含まれません（未取得）。推測で確定せず、公式情報で確認してください。'),
+  );
+  return box;
+}
+
+function mapLink(lat: number | null, lon: number | null): HTMLElement {
+  if (lat === null || lon === null) return el('span', '', '未確認');
+  const a = el('a', '', '地図');
+  a.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`;
+  a.target = '_blank'; a.rel = 'noopener noreferrer';
+  return a;
+}
+
+function renderData(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '実データ検索（駅・路線・空港）'), notice(),
+    el('p', '', '国土交通省「国土数値情報」の公開データを組み込んだ検索です。駅名・路線名・運営会社・空港名・都道府県で絞り込めます。'));
+  const controls = el('div', 'row');
+  const category = el('select', 'input inline-input');
+  category.setAttribute('aria-label', 'データの種類');
+  for (const [v, label] of [['station', '駅'], ['line', '路線'], ['airport', '空港・飛行場']] as const) {
+    const o = el('option', '', label); o.value = v; category.append(o);
+  }
+  const keyword = el('input', 'input');
+  keyword.placeholder = 'キーワード（駅名・路線名・会社名・空港名）';
+  keyword.setAttribute('aria-label', 'キーワード');
+  const subFilter = el('select', 'input inline-input');
+  subFilter.setAttribute('aria-label', '絞り込み');
+  const typeFilter = el('select', 'input inline-input');
+  typeFilter.setAttribute('aria-label', '種別で絞り込み');
+  controls.append(category, keyword, subFilter, typeFilter);
+  const status = el('p', 'meta', 'データを読み込んでいます…');
+  const tableWrap = el('div', 'table-wrap');
+  const moreBtn = el('button', 'button secondary', 'さらに表示');
+  moreBtn.type = 'button';
+  page.append(controls, status, tableWrap, moreBtn, dataAttribution());
+  root.replaceChildren(page);
+
+  let stations: StationData | null = null;
+  let airports: AirportData | null = null;
+  let limit = 200;
+
+  const fillSelect = (sel: HTMLSelectElement, allLabel: string, values: string[]) => {
+    const prev = sel.value;
+    sel.replaceChildren();
+    const all = el('option', '', allLabel); all.value = ''; sel.append(all);
+    for (const v of values) { const o = el('option', '', v); o.value = v; sel.append(o); }
+    sel.value = values.includes(prev) ? prev : '';
+  };
+
+  const setupFilters = () => {
+    if (category.value === 'airport') {
+      fillSelect(subFilter, '都道府県：すべて', airports ? [...new Set(airports.rows.map((r) => r.pref))] : []);
+      fillSelect(typeFilter, '空港種別：すべて', Object.values(AIRPORT_TYPE));
+    } else {
+      fillSelect(subFilter, '運営会社：すべて', stations ? [...new Set(stations.lines.map((l) => l[1]))].sort() : []);
+      fillSelect(typeFilter, '鉄道区分：すべて', Object.values(RAILWAY_CLASS));
+    }
+  };
+
+  const drawTable = (headers: string[], rows: Array<Array<string | HTMLElement>>) => {
+    const table = el('table', 'data-table');
+    const thead = el('thead'); const htr = el('tr');
+    for (const h of headers) htr.append(el('th', '', h));
+    thead.append(htr);
+    const tbody = el('tbody');
+    for (const row of rows.slice(0, limit)) {
+      const tr = el('tr');
+      for (const cell of row) {
+        const td = el('td');
+        if (typeof cell === 'string') td.textContent = cell; else td.append(cell);
+        tr.append(td);
+      }
+      tbody.append(tr);
+    }
+    table.append(thead, tbody);
+    tableWrap.replaceChildren(table);
+    moreBtn.style.display = rows.length > limit ? '' : 'none';
+    moreBtn.textContent = `さらに表示（残り${(rows.length - limit).toLocaleString()}件）`;
+  };
+
+  const draw = () => {
+    const q = keyword.value.trim();
+    if (category.value === 'airport') {
+      if (!airports) return;
+      const rows = airports.rows.filter((r) =>
+        (!q || r.name.includes(q) || r.pref.includes(q)) &&
+        (!subFilter.value || r.pref === subFilter.value) &&
+        (!typeFilter.value || AIRPORT_TYPE[String(r.type)] === typeFilter.value));
+      status.textContent = `空港・飛行場 ${rows.length.toLocaleString()}件（全${airports.meta.count.toLocaleString()}件中）／出典：${airports.meta.source}／取得日：${airports.meta.fetched}`;
+      drawTable(['空港名', '都道府県', '種別', '供用状況', '設置者', '管理者', '運用時間（2021年時点）', '定期便（2021年時点）', '滑走路（長さ×幅 m）', '位置'],
+        rows.map((r) => [r.name, r.pref, AIRPORT_TYPE[String(r.type)] ?? '未確認', r.status,
+          AIRPORT_ADMIN[String(r.installer)] ?? '未確認', AIRPORT_ADMIN[String(r.manager)] ?? '未確認',
+          r.open && r.close ? `${r.open.slice(0, 2)}:${r.open.slice(2)}–${r.close.slice(0, 2)}:${r.close.slice(2)}` : '未確認',
+          REGULAR_FLIGHT[String(r.regular)] ?? '未確認',
+          r.runwayLen ? `${Number(r.runwayLen).toLocaleString()}×${r.runwayWid}` : '未確認',
+          mapLink(r.lat, r.lon)]));
+    } else if (category.value === 'line') {
+      if (!stations) return;
+      const counts = new Map<number, number>();
+      for (const r of stations.rows) counts.set(r[1], (counts.get(r[1]) ?? 0) + 1);
+      const rows = stations.lines.map((l, i) => ({ l, n: counts.get(i) ?? 0 })).filter(({ l }) =>
+        (!q || l[0].includes(q) || l[1].includes(q)) &&
+        (!subFilter.value || l[1] === subFilter.value) &&
+        (!typeFilter.value || RAILWAY_CLASS[l[2]] === typeFilter.value))
+        .sort((a, b) => b.n - a.n);
+      status.textContent = `路線 ${rows.length.toLocaleString()}件（全${stations.meta.lineCount.toLocaleString()}件中）／出典：${stations.meta.source}／取得日：${stations.meta.fetched}`;
+      drawTable(['路線名', '運営会社', '鉄道区分', '事業者種別', '駅数（このデータ内）'],
+        rows.map(({ l, n }) => [l[0], l[1], RAILWAY_CLASS[l[2]] ?? '未確認', INSTITUTION[l[3]] ?? '未確認', n.toLocaleString()]));
+    } else {
+      if (!stations) return;
+      const rows = stations.rows.filter((r) => {
+        const l = stations!.lines[r[1]]!;
+        return (!q || r[0].includes(q) || l[0].includes(q) || l[1].includes(q)) &&
+          (!subFilter.value || l[1] === subFilter.value) &&
+          (!typeFilter.value || RAILWAY_CLASS[l[2]] === typeFilter.value);
+      });
+      status.textContent = `駅 ${rows.length.toLocaleString()}件（全${stations.meta.count.toLocaleString()}件中）／出典：${stations.meta.source}／取得日：${stations.meta.fetched}`;
+      drawTable(['駅名', '路線名', '運営会社', '鉄道区分', '事業者種別', '緯度・経度', '位置'],
+        rows.map((r) => { const l = stations!.lines[r[1]]!; return [r[0], l[0], l[1], RAILWAY_CLASS[l[2]] ?? '未確認', INSTITUTION[l[3]] ?? '未確認', `${r[2]}, ${r[3]}`, mapLink(r[2], r[3])]; }));
+    }
+  };
+
+  category.addEventListener('change', () => { limit = 200; setupFilters(); draw(); });
+  keyword.addEventListener('input', () => { limit = 200; draw(); });
+  subFilter.addEventListener('change', () => { limit = 200; draw(); });
+  typeFilter.addEventListener('change', () => { limit = 200; draw(); });
+  moreBtn.addEventListener('click', () => { limit += 200; draw(); });
+
+  Promise.all([loadStations(), loadAirports()]).then(([st, ap]) => {
+    stations = st; airports = ap;
+    setupFilters(); draw();
+  }).catch((e: unknown) => {
+    status.textContent = `データの読み込みに失敗しました（未取得）：${e instanceof Error ? e.message : String(e)}`;
+  });
 }
 
 function renderSearch(): void {
@@ -231,7 +399,7 @@ function renderSources(): void {
   const page = el('section', '');
   page.append(el('h1', '', 'データソース・更新状況'), notice(),
     el('p', '', '国土交通省、国土数値情報、国土地理院、自治体オープンデータなどを優先して調査します。GTFS等の形式が公開されていても自由に再配布できるとは限らないため、利用規約とライセンスを確認してから利用します。'),
-    sourceCards());
+    sourceCards(), dataAttribution());
   root.replaceChildren(page);
 }
 
@@ -246,7 +414,8 @@ function renderAbout(): void {
 
 function route(): void {
   const hash = location.hash;
-  if (hash.startsWith('#/search')) renderSearch();
+  if (hash.startsWith('#/data')) renderData();
+  else if (hash.startsWith('#/search')) renderSearch();
   else if (hash.startsWith('#/facilities')) renderFacilities();
   else if (hash.startsWith('#/regions')) renderRegions();
   else if (hash.startsWith('#/bookmarks')) renderBookmarks();
