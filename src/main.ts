@@ -74,6 +74,7 @@ app.innerHTML = `
         <a href="#/search">交通情報検索</a>
         <a href="#/facilities">交通施設</a>
         <a href="#/regions">地域別</a>
+        <a href="#/analysis">分析・比較</a>
         <a href="#/bookmarks">お気に入り</a>
         <a href="#/ai">AI移動相談</a>
         <a href="#/sources">データソース</a>
@@ -122,6 +123,7 @@ function renderHome(): void {
     ['交通情報検索', '移動手段・キーワードで検索', '#/search'],
     ['交通施設検索', '駅・バス停・空港・港湾など', '#/facilities'],
     ['地域別交通情報', '47都道府県の交通情報', '#/regions'],
+    ['分析・比較', '都道府県別のバス停・空港件数の分析と交通手段の比較（件数だけで利便性は断定しません）', '#/analysis'],
     ['お気に入り', '路線・駅・移動計画を保存（このブラウザ内）', '#/bookmarks'],
     ['AI移動相談', '条件別の移動計画の補助', '#/ai'],
     ['データソース', '公的情報源と利用条件', '#/sources'],
@@ -254,7 +256,25 @@ function renderData(): void {
   const tableWrap = el('div', 'table-wrap');
   const moreBtn = el('button', 'button secondary', 'さらに表示');
   moreBtn.type = 'button';
-  page.append(controls, status, tableWrap, moreBtn, dataAttribution());
+  const csvBtn = el('button', 'button secondary', '表示中の検索結果をCSVで保存');
+  csvBtn.type = 'button';
+  let lastExport: { headers: string[]; rows: string[][] } = { headers: [], rows: [] };
+  csvBtn.addEventListener('click', () => {
+    const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+    const lines = [
+      '# JAPAN MOBILITY NETWORK 実データ検索の書き出し',
+      `# ${status.textContent ?? ''}`,
+      '# 運行状況・運賃・所要時間は含まれていません。出典と取得日はサイトの出典表示を確認してください。',
+      lastExport.headers.map(esc).join(','),
+      ...lastExport.rows.map((r) => r.map(esc).join(',')),
+    ];
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = el('a'); a.href = URL.createObjectURL(blob);
+    a.download = `mobility-${category.value}.csv`; a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  const btnRow = el('div', 'row'); btnRow.append(moreBtn, csvBtn);
+  page.append(controls, status, tableWrap, btnRow, dataAttribution());
   root.replaceChildren(page);
 
   let stations: StationData | null = null;
@@ -286,6 +306,7 @@ function renderData(): void {
   };
 
   const drawTable = (headers: string[], rows: Array<Array<string | HTMLElement>>) => {
+    lastExport = { headers, rows: rows.map((r) => r.map((c) => typeof c === 'string' ? c : (c.textContent ?? ''))) };
     const table = el('table', 'data-table');
     const thead = el('thead'); const htr = el('tr');
     for (const h of headers) htr.append(el('th', '', h));
@@ -438,6 +459,99 @@ function renderRegions(): void {
   });
 }
 
+function renderAnalysis(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '地域分析・交通手段比較'), notice(),
+    el('p', '', '本サイトの実データ（バス停留所2022年度版・空港2021年度版）から都道府県別の件数を集計します。件数の多寡だけで交通空白や利便性の優劣は断定しません。人口・面積・運行本数・時刻表はこのデータに含まれず未確認のため、交通空白の判断には自治体・事業者の公式情報が別途必要です。'));
+  const controls = el('div', 'row');
+  const sortSel = el('select', 'input inline-input');
+  sortSel.setAttribute('aria-label', '並び順');
+  for (const [v, label] of [['pref', '都道府県順'], ['bus-desc', 'バス停数：多い順'], ['bus-asc', 'バス停数：少ない順'], ['op-desc', '事業者数：多い順'], ['airport-desc', '空港数：多い順']] as const) {
+    const o = el('option', '', label); o.value = v; sortSel.append(o);
+  }
+  controls.append(el('span', '', '並び順：'), sortSel);
+  const summary = el('p', 'meta', 'データを読み込んでいます…');
+  const tableWrap = el('div', 'table-wrap');
+  page.append(controls, summary, tableWrap);
+
+  // 交通手段比較
+  page.append(el('h2', '', '交通手段の比較'));
+  page.append(el('p', '', '2つの移動手段を選び、概要と公式情報で確認した内容を並べて比べます。運賃・所要時間・運行状況は区間・日時ごとに異なるため本サイトでは未確認です（推測で確定せず、各事業者の公式発表で確認してください）。'));
+  const cmpControls = el('div', 'row');
+  const selA = el('select', 'input inline-input'); selA.setAttribute('aria-label', '比較する移動手段1');
+  const selB = el('select', 'input inline-input'); selB.setAttribute('aria-label', '比較する移動手段2');
+  for (const m of MODES) {
+    const a = el('option', '', m.name); a.value = m.name; selA.append(a);
+    const b = el('option', '', m.name); b.value = m.name; selB.append(b);
+  }
+  selA.value = 'JR・私鉄'; selB.value = '路線バス';
+  cmpControls.append(selA, el('span', '', 'と'), selB);
+  const cmpWrap = el('div', 'table-wrap');
+  const drawCompare = () => {
+    const a = MODES.find((m) => m.name === selA.value) ?? MODES[0]!;
+    const b = MODES.find((m) => m.name === selB.value) ?? MODES[1]!;
+    const table = el('table', 'data-table');
+    const rows: Array<[string, string, string]> = [
+      ['項目', a.name, b.name],
+      ['概要', a.overview, b.overview],
+      ['公式情報で確認した内容', a.confirmed, b.confirmed],
+      ['運賃・所要時間・運行状況', '未確認（公式発表で確認）', '未確認（公式発表で確認）'],
+      ['出典', `${a.sourceName}（確認日：2026-12-20）`, `${b.sourceName}（確認日：2026-12-20）`],
+    ];
+    for (const [i, row] of rows.entries()) {
+      const tr = el('tr');
+      for (const cell of row) tr.append(el(i === 0 ? 'th' : 'td', '', cell));
+      table.append(tr);
+    }
+    cmpWrap.replaceChildren(table);
+  };
+  selA.addEventListener('change', drawCompare);
+  selB.addEventListener('change', drawCompare);
+  drawCompare();
+  page.append(cmpControls, cmpWrap);
+
+  // バリアフリー・災害時チェック
+  const check = el('div', 'card notice');
+  check.append(el('h3', '', 'バリアフリー・災害時の確認チェック'),
+    el('p', '', '個別施設のエレベーター・エスカレーター・段差・多目的トイレ等の設備は施設ごとに異なるため本サイトでは未確認です。出発前に各施設・事業者の公式案内で確認してください。'),
+    el('p', '', '災害時は公式情報を優先してください。気象庁防災情報（https://www.jma.go.jp/bosai/）と各事業者の公式発表を確認し、確認できない運行情報は未確認として扱ってください。現在地は無断取得しません。'));
+  page.append(check, dataAttribution());
+  root.replaceChildren(page);
+
+  Promise.all([loadAirports(), loadBusIndex()]).then(([airports, busIndex]) => {
+    const draw = () => {
+      const data = PREFECTURES.map((pref, i) => {
+        const busPref = busIndex.prefs.find((x) => x.pref === pref);
+        return { pref, i, bus: busPref?.count ?? 0, ops: busPref?.operators ?? 0,
+          airports: airports.rows.filter((r) => r.pref === pref).length };
+      });
+      const sorted = [...data].sort((x, y) =>
+        sortSel.value === 'bus-desc' ? y.bus - x.bus :
+        sortSel.value === 'bus-asc' ? x.bus - y.bus :
+        sortSel.value === 'op-desc' ? y.ops - x.ops :
+        sortSel.value === 'airport-desc' ? y.airports - x.airports : x.i - y.i);
+      summary.textContent = `全国：バス停留所 ${busIndex.meta.count.toLocaleString()}件・事業者 ${busIndex.meta.operatorCount.toLocaleString()}件（2022年時点）／空港・飛行場 ${airports.meta.count.toLocaleString()}件（2021年時点）。出典：国土交通省 国土数値情報／取得日：2026-12-20。古い時点のデータのため、現在の運行状況ではありません。`;
+      const table = el('table', 'data-table');
+      const htr = el('tr');
+      for (const h of ['都道府県', 'バス停留所数', '全国シェア', 'バス事業者数', '空港・飛行場数', '注意']) htr.append(el('th', '', h));
+      const thead = el('thead'); thead.append(htr); table.append(thead);
+      const tbody = el('tbody');
+      for (const d of sorted) {
+        const tr = el('tr');
+        const share = busIndex.meta.count ? (d.bus / busIndex.meta.count * 100).toFixed(1) : '未確認';
+        for (const cell of [d.pref, d.bus.toLocaleString(), `${share}%`, d.ops.toLocaleString(), d.airports.toLocaleString(), '件数だけで交通空白・利便性は断定しません']) tr.append(el('td', '', cell));
+        tbody.append(tr);
+      }
+      table.append(tbody);
+      tableWrap.replaceChildren(table);
+    };
+    sortSel.addEventListener('change', draw);
+    draw();
+  }).catch((e: unknown) => {
+    summary.textContent = `データの読み込みに失敗しました（未取得）：${e instanceof Error ? e.message : String(e)}`;
+  });
+}
+
 function renderBookmarks(): void {
   const page = el('section', '');
   page.append(el('h1', '', 'お気に入り・移動計画'), notice(),
@@ -534,6 +648,7 @@ function route(): void {
   else if (hash.startsWith('#/search')) renderSearch();
   else if (hash.startsWith('#/facilities')) renderFacilities();
   else if (hash.startsWith('#/regions')) renderRegions();
+  else if (hash.startsWith('#/analysis')) renderAnalysis();
   else if (hash.startsWith('#/bookmarks')) renderBookmarks();
   else if (hash.startsWith('#/ai')) renderAi();
   else if (hash.startsWith('#/sources')) renderSources();
