@@ -37,3 +37,10 @@ test('バス停実データと出典表示がある', () => {
   assert.equal(idx.prefs.length, 47);
   assert.equal(idx.prefs.reduce((a, x) => a + x.count, 0), 278515);
 });
+test('地域分析・交通手段比較とCSV保存がある', () => {
+  assert.match(main, /地域分析・交通手段比較/);
+  assert.match(main, /件数だけで交通空白・利便性は断定しません/);
+  assert.match(main, /バリアフリー・災害時の確認チェック/);
+  assert.match(main, /表示中の検索結果をCSVで保存/);
+  assert.match(main, /#\/analysis/);
+});
