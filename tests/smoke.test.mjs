@@ -20,3 +20,10 @@ test('実データ検索と出典表示がある', () => {
   assert.match(main, /data\/stations\.json/);
   assert.match(main, /data\/airports\.json/);
 });
+test('カテゴリカードに公式確認情報がある', () => {
+  assert.match(main, /確認状態：公式情報で確認/);
+  assert.match(main, /確認日：2026-12-20/);
+  assert.doesNotMatch(main, /路線・時刻表・運賃情報：未取得/);
+  assert.doesNotMatch(main, /鉄道・バス・地域交通情報：未取得/);
+  for (const name of ['高速バス','デマンド交通','船舶・フェリー','充電施設','道の駅','交通案内所']) assert.match(main, new RegExp(name));
+});
