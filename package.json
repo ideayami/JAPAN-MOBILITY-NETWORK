@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "AI自動開発工場：アイデアから企画・設計・開発・テスト・公開までを一元管理する自動開発プラットフォーム",
+  "description": "全国交通・移動情報ネットワーク：駅・路線・空港・バス停・フェリーターミナルの実データ検索",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

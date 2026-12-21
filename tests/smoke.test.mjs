@@ -44,3 +44,11 @@ test('地域分析・交通手段比較とCSV保存がある', () => {
   assert.match(main, /表示中の検索結果をCSVで保存/);
   assert.match(main, /#\/analysis/);
 });
+test('フェリーターミナル実データと出典表示がある', () => {
+  assert.match(main, /フェリーターミナル802件/);
+  assert.match(main, /data\/ports\.json/);
+  assert.match(main, /ODbL/);
+  const ports = JSON.parse(readFileSync(new URL('../public/data/ports.json', import.meta.url), 'utf8'));
+  assert.equal(ports.meta.count, 802);
+  assert.equal(ports.rows.length, 802);
+});

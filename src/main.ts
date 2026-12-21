@@ -36,7 +36,7 @@ const FACILITIES: CategoryInfo[] = [
   { name: '駅', overview: '鉄道の乗降と、バス・自転車など他手段への乗換えの結節点です。', confirmed: '本サイトの実データ検索には駅10,234件・路線606件（国土数値情報・鉄道データ2025年度版）を掲載しています。国土交通省鉄道局は、駅の乗換え利便向上（シームレス化）とエレベーター・エスカレーター等のバリアフリー化への支援を示しています。', ...RAIL_BUREAU },
   { name: 'バス停', overview: '路線バス・コミュニティバスの乗降場所です。', confirmed: '国土数値情報「バス停留所データ」2022年度版は、全国のバス停留所の位置・名称・区分（民間路線バス、公営路線バス、コミュニティバス）・事業者名・バス系統を整備したもので、利用条件はCC BY 4.0です。デマンドバスは整備対象から除外されています。本サイトの実データ検索には全278,515件（事業者1,445件）を都道府県別に掲載しています（概ね2022年8月時点。現在の運行状況ではありません）。', sourceName: '国土交通省 国土数値情報「バス停留所データ」', sourceUrl: 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-P11-2022.html' },
   { name: '空港', overview: '航空機の離着陸と旅客の乗降を行う施設です。', confirmed: '国土交通省航空局の空港一覧では拠点空港・地方管理空港・その他の空港・共用空港に分類されています。本サイトの実データ検索には空港・飛行場108件（国土数値情報・空港データ2021年度版、運用時間・定期便・滑走路等は2021年時点）を掲載しています。', ...AIRPORT_LIST },
-  { name: '港湾', overview: '船舶の発着と旅客・貨物の取扱いを行う施設です。', confirmed: '港湾法により、港湾管理者となることができるのは地方公共団体等に限定されています。港湾は国際戦略港湾・国際拠点港湾・重要港湾・地方港湾に区分されます。', sourceName: '国土交通省 九州地方整備局 港湾空港部「海とみなとの相談窓口」', sourceUrl: 'https://www.pa.qsr.mlit.go.jp/qa/index.html' },
+  { name: '港湾', overview: '船舶の発着と旅客・貨物の取扱いを行う施設です。', confirmed: '港湾法により、港湾管理者となることができるのは地方公共団体等に限定されています。港湾は国際戦略港湾・国際拠点港湾・重要港湾・地方港湾に区分されます。本サイトの実データ検索にはフェリーターミナル802件（OpenStreetMap、ODbL、取得日2026-12-21。利用者投稿ベースで公式の港湾一覧ではありません）を掲載しています。', sourceName: '国土交通省 九州地方整備局 港湾空港部「海とみなとの相談窓口」', sourceUrl: 'https://www.pa.qsr.mlit.go.jp/qa/index.html' },
   { name: 'タクシー乗り場', overview: 'タクシーに乗車するための待機・乗車場所です。駅や空港など交通結節点に設けられることがあります。', confirmed: 'タクシー事業は道路運送法の「一般乗用旅客自動車運送事業」で、乗車定員10人以下の自動車を貸し切って旅客を運送する事業です。乗り場の位置や利用方法は施設・地域ごとに異なるため、各施設や事業者の公式案内で確認してください。', ...TAXI },
   { name: '駐車場', overview: '自動車を駐車するための施設で、路上駐車場と路外駐車場に区分されます。', confirmed: '駐車場法では、路上駐車場は駐車場整備地区内の道路の路面に区画を限って設置される施設、路外駐車場は道路の路面外に設置される施設と定義されています。面積500平方メートル以上の路外駐車場には構造・設備の技術的基準が適用されます。', sourceName: 'e-Gov法令検索「駐車場法」', sourceUrl: 'https://laws.e-gov.go.jp/law/332AC0000000106?occasion_date=20241118' },
   { name: '駐輪場', overview: '自転車を駐車するための施設（自転車駐車場）です。', confirmed: '国土交通省は、多様な自転車や地域の駐輪ニーズに応じた自転車駐車場の整備を推進し、鉄道駅等の周辺など自転車と公共交通の結節点における整備や利用率向上に向けた取組を示しています。', ...BICYCLE },
@@ -119,7 +119,7 @@ function renderHome(): void {
   page.append(el('h1', '', '日本全国の移動を、つなぐ'), notice());
   const grid = el('div', 'card-grid');
   const cards: Array<[string, string, string]> = [
-    ['実データ検索', '全国の駅10,234件・路線606件・空港108件・バス停278,515件を検索（国土数値情報）', '#/data'],
+    ['実データ検索', '全国の駅10,234件・路線606件・空港108件・バス停278,515件・フェリーターミナル802件を検索', '#/data'],
     ['交通情報検索', '移動手段・キーワードで検索', '#/search'],
     ['交通施設検索', '駅・バス停・空港・港湾など', '#/facilities'],
     ['地域別交通情報', '47都道府県の交通情報', '#/regions'],
@@ -187,10 +187,16 @@ interface AirportData { meta: { source: string; license: string; fetched: string
 
 const BUS_TYPE: Record<string, string> = { '1': '路線バス（民間）', '2': '路線バス（公営）', '3': 'コミュニティバス', '5': 'その他' };
 interface BusIndex { meta: { source: string; license: string; fetched: string; count: number; operatorCount: number }; prefs: Array<{ code: string; pref: string; count: number; operators: number }> }
+interface PortData { meta: { source: string; license: string; fetched: string; count: number }; rows: Array<[string, string, number, number]> }
 interface BusData { meta: { source: string; license: string; fetched: string; pref: string; count: number }; operators: string[]; routes: string[]; rows: Array<[string, number, number[], string, number, number]> }
 
 let stationDataPromise: Promise<StationData> | null = null;
 let airportDataPromise: Promise<AirportData> | null = null;
+let portDataPromise: Promise<PortData> | null = null;
+function loadPorts(): Promise<PortData> {
+  portDataPromise ??= fetch('data/ports.json').then((r) => { if (!r.ok) throw new Error(`ports.json ${r.status}`); return r.json() as Promise<PortData>; });
+  return portDataPromise;
+}
 function loadStations(): Promise<StationData> {
   stationDataPromise ??= fetch('data/stations.json').then((r) => { if (!r.ok) throw new Error(`stations.json ${r.status}`); return r.json() as Promise<StationData>; });
   return stationDataPromise;
@@ -221,6 +227,7 @@ function dataAttribution(): HTMLElement {
     el('p', '', '駅・路線：『国土数値情報（鉄道データ）』（国土交通省）2025年度版を加工して作成。利用条件：CC BY 4.0。取得日：2026-12-20。駅位置は駅形状（線）の中心点です。'),
     el('p', '', '空港：『国土数値情報（空港データ）』（国土交通省）2021年度版（2021年12月31日時点）を加工して作成。利用条件：国土数値情報利用約款（商用可）。取得日：2026-12-20。運用時間・定期便・滑走路等は2021年時点の値で、現在の運行状況ではありません。最新情報は公式発表を確認してください。'),
     el('p', '', 'バス停：『国土数値情報（バス停留所データ）』（国土交通省）2022年度版（概ね2022年8月時点）を加工して作成。利用条件：CC BY 4.0。取得日：2026-12-20。全278,515件・事業者1,445件を都道府県別に掲載しています。デマンドバスは整備対象外で、停留所・系統・事業者は2022年時点の値です。現在の運行状況・時刻表・運賃ではありません。'),
+    el('p', '', 'フェリーターミナル：OpenStreetMap（amenity=ferry_terminal、名称のある地点のみ、国外地点と数字のみの名称を除外）を加工して作成。利用条件：ODbL。取得日：2026-12-21。全802件。利用者投稿ベースの地図情報で、公式の港湾一覧ではありません。運航状況・航路・時刻表・運賃ではありません。'),
     el('p', 'meta', '運行状況・運賃・所要時間はこのデータに含まれていません。推測で確定せず、公式情報で確認してください。'),
   );
   return box;
@@ -236,16 +243,16 @@ function mapLink(lat: number | null, lon: number | null): HTMLElement {
 
 function renderData(): void {
   const page = el('section', '');
-  page.append(el('h1', '', '実データ検索（駅・路線・空港・バス停）'), notice(),
+  page.append(el('h1', '', '実データ検索（駅・路線・空港・バス停・フェリーターミナル）'), notice(),
     el('p', '', '国土交通省「国土数値情報」の公開データを組み込んだ検索です。駅名・路線名・運営会社・空港名・バス停名・事業者名・都道府県で絞り込めます。バス停は都道府県を選ぶとその県のデータだけを読み込みます。'));
   const controls = el('div', 'row');
   const category = el('select', 'input inline-input');
   category.setAttribute('aria-label', 'データの種類');
-  for (const [v, label] of [['station', '駅'], ['line', '路線'], ['airport', '空港・飛行場'], ['bus', 'バス停留所']] as const) {
+  for (const [v, label] of [['station', '駅'], ['line', '路線'], ['airport', '空港・飛行場'], ['bus', 'バス停留所'], ['port', 'フェリーターミナル']] as const) {
     const o = el('option', '', label); o.value = v; category.append(o);
   }
   const keyword = el('input', 'input');
-  keyword.placeholder = 'キーワード（駅名・路線名・会社名・空港名・バス停名・系統名）';
+  keyword.placeholder = 'キーワード（駅名・路線名・会社名・空港名・バス停名・系統名・港名）';
   keyword.setAttribute('aria-label', 'キーワード');
   const subFilter = el('select', 'input inline-input');
   subFilter.setAttribute('aria-label', '絞り込み');
@@ -280,6 +287,7 @@ function renderData(): void {
   let stations: StationData | null = null;
   let airports: AirportData | null = null;
   let busIndex: BusIndex | null = null;
+  let ports: PortData | null = null;
   let bus: BusData | null = null;
   let busCode = '';
   let limit = 200;
@@ -296,6 +304,9 @@ function renderData(): void {
     if (category.value === 'bus') {
       fillSelect(subFilter, '都道府県を選択', busIndex ? busIndex.prefs.map((x) => `${x.pref}（${x.count.toLocaleString()}件）`) : []);
       fillSelect(typeFilter, 'バス区分：すべて', Object.values(BUS_TYPE));
+    } else if (category.value === 'port') {
+      fillSelect(subFilter, '運営者：すべて', ports ? [...new Set(ports.rows.map((r) => r[1]).filter(Boolean))].sort() : []);
+      fillSelect(typeFilter, '種別：フェリーターミナル', []);
     } else if (category.value === 'airport') {
       fillSelect(subFilter, '都道府県：すべて', airports ? [...new Set(airports.rows.map((r) => r.pref))] : []);
       fillSelect(typeFilter, '空港種別：すべて', Object.values(AIRPORT_TYPE));
@@ -357,6 +368,14 @@ function renderData(): void {
           r[2].map((i) => bus!.routes[i] ?? '').filter(Boolean).join('、') || '未確認',
           r[3].split(',').map((c) => BUS_TYPE[c] ?? '未確認').join('、'),
           `${r[4]}, ${r[5]}`, mapLink(r[4], r[5])]));
+    } else if (category.value === 'port') {
+      if (!ports) return;
+      const rows = ports.rows.filter((r) =>
+        (!q || r[0].includes(q) || r[1].includes(q)) &&
+        (!subFilter.value || r[1] === subFilter.value));
+      status.textContent = `フェリーターミナル ${rows.length.toLocaleString()}件（全${ports.meta.count.toLocaleString()}件中）／出典：${ports.meta.source}／利用条件：${ports.meta.license}／取得日：${ports.meta.fetched}／利用者投稿ベースで公式一覧ではありません`;
+      drawTable(['名称', '運営者', '緯度・経度', '位置'],
+        rows.map((r) => [r[0], r[1] || '未確認', `${r[2]}, ${r[3]}`, mapLink(r[2], r[3])]));
     } else if (category.value === 'airport') {
       if (!airports) return;
       const rows = airports.rows.filter((r) =>
@@ -403,8 +422,8 @@ function renderData(): void {
   typeFilter.addEventListener('change', () => { limit = 200; draw(); });
   moreBtn.addEventListener('click', () => { limit += 200; draw(); });
 
-  Promise.all([loadStations(), loadAirports(), loadBusIndex()]).then(([st, ap, bi]) => {
-    stations = st; airports = ap; busIndex = bi;
+  Promise.all([loadStations(), loadAirports(), loadBusIndex(), loadPorts()]).then(([st, ap, bi, po]) => {
+    stations = st; airports = ap; busIndex = bi; ports = po;
     setupFilters(); draw();
   }).catch((e: unknown) => {
     status.textContent = `データの読み込みに失敗しました（未取得）：${e instanceof Error ? e.message : String(e)}`;
