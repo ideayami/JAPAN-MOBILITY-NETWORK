@@ -119,7 +119,7 @@ function renderHome(): void {
   page.append(el('h1', '', '日本全国の移動を、つなぐ'), notice());
   const grid = el('div', 'card-grid');
   const cards: Array<[string, string, string]> = [
-    ['実データ検索', '全国の駅10,234件・路線606件・空港108件・バス停278,515件・フェリーターミナル802件を検索', '#/data'],
+    ['実データ検索', '全国の駅10,234件・路線606件・空港108件・バス停278,515件・フェリーターミナル802件を検索。空港・港の最寄り駅（直線距離）や路線の駅一覧、お気に入り追加もできます', '#/data'],
     ['交通情報検索', '移動手段・キーワードで検索', '#/search'],
     ['交通施設検索', '駅・バス停・空港・港湾など', '#/facilities'],
     ['地域別交通情報', '47都道府県の交通情報', '#/regions'],
@@ -238,13 +238,59 @@ function mapLink(lat: number | null, lon: number | null): HTMLElement {
   const a = el('a', '', '地図');
   a.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=15/${lat}/${lon}`;
   a.target = '_blank'; a.rel = 'noopener noreferrer';
+  a.dataset.export = a.href;
   return a;
+}
+
+// 座標から直線距離（km）を算出する。徒歩経路・所要時間・乗換可否ではない。
+function distanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(a));
+}
+const nearestStationCache = new Map<string, string>();
+function nearestStationText(lat: number | null, lon: number | null, stations: StationData | null): string {
+  if (lat === null || lon === null || !stations) return '未確認';
+  const key = `${lat},${lon}`;
+  const cached = nearestStationCache.get(key);
+  if (cached) return cached;
+  let best: { name: string; line: string; km: number } | null = null;
+  for (const r of stations.rows) {
+    const km = distanceKm(lat, lon, r[2], r[3]);
+    if (!best || km < best.km) best = { name: r[0], line: stations.lines[r[1]]?.[0] ?? '未確認', km };
+  }
+  const text = best ? `${best.name}（${best.line}／直線約${best.km < 1 ? `${Math.round(best.km * 1000)}m` : `${best.km.toFixed(1)}km`}）` : '未確認';
+  nearestStationCache.set(key, text);
+  return text;
+}
+
+let bookmarkKeyCache: Set<string> | null = null;
+function bookmarkKeys(): Set<string> {
+  bookmarkKeyCache ??= new Set(loadBookmarks().map((b) => `${b.kind}|${b.title}`));
+  return bookmarkKeyCache;
+}
+function bookmarkButton(title: string, kind: string, note: string): HTMLButtonElement {
+  const btn = el('button', 'button secondary', bookmarkKeys().has(`${kind}|${title}`) ? 'お気に入り済み' : 'お気に入りに追加');
+  btn.type = 'button';
+  btn.dataset.export = '';
+  btn.dataset.bookmarkTitle = title;
+  btn.dataset.bookmarkKind = kind;
+  btn.dataset.bookmarkNote = note;
+  return btn;
+}
+function actionCell(...nodes: HTMLElement[]): HTMLSpanElement {
+  const span = el('span', 'row');
+  span.dataset.export = '';
+  span.append(...nodes);
+  return span;
 }
 
 function renderData(): void {
   const page = el('section', '');
   page.append(el('h1', '', '実データ検索（駅・路線・空港・バス停・フェリーターミナル）'), notice(),
-    el('p', '', '国土交通省「国土数値情報」の公開データを組み込んだ検索です。駅名・路線名・運営会社・空港名・バス停名・事業者名・都道府県で絞り込めます。バス停は都道府県を選ぶとその県のデータだけを読み込みます。'));
+    el('p', '', '国土交通省「国土数値情報」の公開データを組み込んだ検索です。駅名・路線名・運営会社・空港名・バス停名・事業者名・都道府県で絞り込めます。バス停は都道府県を選ぶとその県のデータだけを読み込みます。空港・フェリーターミナルの「最寄り駅」は座標から直線距離で算出した参考表示で、徒歩経路・所要時間・乗換可否は未確認です。路線の「駅一覧」からその路線の駅だけに絞り込め、各行からお気に入り（このブラウザ内）へ追加できます。'));
   const controls = el('div', 'row');
   const category = el('select', 'input inline-input');
   category.setAttribute('aria-label', 'データの種類');
@@ -280,7 +326,10 @@ function renderData(): void {
     a.download = `mobility-${category.value}.csv`; a.click();
     URL.revokeObjectURL(a.href);
   });
-  const btnRow = el('div', 'row'); btnRow.append(moreBtn, csvBtn);
+  const clearLineBtn = el('button', 'button secondary', '路線の絞り込みを解除');
+  clearLineBtn.type = 'button';
+  clearLineBtn.style.display = 'none';
+  const btnRow = el('div', 'row'); btnRow.append(moreBtn, csvBtn, clearLineBtn);
   page.append(controls, status, tableWrap, btnRow, dataAttribution());
   root.replaceChildren(page);
 
@@ -291,6 +340,7 @@ function renderData(): void {
   let bus: BusData | null = null;
   let busCode = '';
   let limit = 200;
+  let exactLineIndex: number | null = null;
 
   const fillSelect = (sel: HTMLSelectElement, allLabel: string, values: string[]) => {
     const prev = sel.value;
@@ -317,7 +367,7 @@ function renderData(): void {
   };
 
   const drawTable = (headers: string[], rows: Array<Array<string | HTMLElement>>) => {
-    lastExport = { headers, rows: rows.map((r) => r.map((c) => typeof c === 'string' ? c : (c.textContent ?? ''))) };
+    lastExport = { headers, rows: rows.map((r) => r.map((c) => typeof c === 'string' ? c : (c.dataset.export ?? c.textContent ?? ''))) };
     const table = el('table', 'data-table');
     const thead = el('thead'); const htr = el('tr');
     for (const h of headers) htr.append(el('th', '', h));
@@ -363,19 +413,21 @@ function renderData(): void {
           (!typeFilter.value || r[3].split(',').some((c) => BUS_TYPE[c] === typeFilter.value));
       });
       status.textContent = `${bus.meta.pref}のバス停留所 ${rows.length.toLocaleString()}件（全${bus.meta.count.toLocaleString()}件中）／出典：${bus.meta.source}／取得日：${bus.meta.fetched}／2022年時点`;
-      drawTable(['バス停名', '都道府県', '事業者名', 'バス系統', 'バス区分', '緯度・経度', '位置'],
+      drawTable(['バス停名', '都道府県', '事業者名', 'バス系統', 'バス区分', '緯度・経度', '位置', '操作'],
         rows.map((r) => [r[0], bus!.meta.pref, bus!.operators[r[1]] ?? '未確認',
           r[2].map((i) => bus!.routes[i] ?? '').filter(Boolean).join('、') || '未確認',
           r[3].split(',').map((c) => BUS_TYPE[c] ?? '未確認').join('、'),
-          `${r[4]}, ${r[5]}`, mapLink(r[4], r[5])]));
+          `${r[4]}, ${r[5]}`, mapLink(r[4], r[5]),
+          actionCell(bookmarkButton(r[0], 'バス停', `${bus!.meta.pref}／${bus!.operators[r[1]] ?? '事業者未確認'}（2022年時点のデータ）`))]));
     } else if (category.value === 'port') {
       if (!ports) return;
       const rows = ports.rows.filter((r) =>
         (!q || r[0].includes(q) || r[1].includes(q)) &&
         (!subFilter.value || r[1] === subFilter.value));
       status.textContent = `フェリーターミナル ${rows.length.toLocaleString()}件（全${ports.meta.count.toLocaleString()}件中）／出典：${ports.meta.source}／利用条件：${ports.meta.license}／取得日：${ports.meta.fetched}／利用者投稿ベースで公式一覧ではありません`;
-      drawTable(['名称', '運営者', '緯度・経度', '位置'],
-        rows.map((r) => [r[0], r[1] || '未確認', `${r[2]}, ${r[3]}`, mapLink(r[2], r[3])]));
+      drawTable(['名称', '運営者', '最寄り駅（直線距離・参考）', '緯度・経度', '位置', '操作'],
+        rows.map((r) => [r[0], r[1] || '未確認', nearestStationText(r[2], r[3], stations), `${r[2]}, ${r[3]}`, mapLink(r[2], r[3]),
+          actionCell(bookmarkButton(r[0], 'フェリーターミナル', r[1] ? `運営者：${r[1]}` : '運営者未確認'))]));
     } else if (category.value === 'airport') {
       if (!airports) return;
       const rows = airports.rows.filter((r) =>
@@ -383,40 +435,71 @@ function renderData(): void {
         (!subFilter.value || r.pref === subFilter.value) &&
         (!typeFilter.value || AIRPORT_TYPE[String(r.type)] === typeFilter.value));
       status.textContent = `空港・飛行場 ${rows.length.toLocaleString()}件（全${airports.meta.count.toLocaleString()}件中）／出典：${airports.meta.source}／取得日：${airports.meta.fetched}`;
-      drawTable(['空港名', '都道府県', '種別', '供用状況', '設置者', '管理者', '運用時間（2021年時点）', '定期便（2021年時点）', '滑走路（長さ×幅 m）', '位置'],
+      drawTable(['空港名', '都道府県', '種別', '供用状況', '設置者', '管理者', '運用時間（2021年時点）', '定期便（2021年時点）', '滑走路（長さ×幅 m）', '最寄り駅（直線距離・参考）', '位置', '操作'],
         rows.map((r) => [r.name, r.pref, AIRPORT_TYPE[String(r.type)] ?? '未確認', r.status,
           AIRPORT_ADMIN[String(r.installer)] ?? '未確認', AIRPORT_ADMIN[String(r.manager)] ?? '未確認',
           r.open && r.close ? `${r.open.slice(0, 2)}:${r.open.slice(2)}–${r.close.slice(0, 2)}:${r.close.slice(2)}` : '未確認',
           REGULAR_FLIGHT[String(r.regular)] ?? '未確認',
           r.runwayLen ? `${Number(r.runwayLen).toLocaleString()}×${r.runwayWid}` : '未確認',
-          mapLink(r.lat, r.lon)]));
+          nearestStationText(r.lat, r.lon, stations),
+          mapLink(r.lat, r.lon),
+          actionCell(bookmarkButton(r.name, '空港', `${r.pref}（2021年時点のデータ）`))]));
     } else if (category.value === 'line') {
       if (!stations) return;
       const counts = new Map<number, number>();
       for (const r of stations.rows) counts.set(r[1], (counts.get(r[1]) ?? 0) + 1);
-      const rows = stations.lines.map((l, i) => ({ l, n: counts.get(i) ?? 0 })).filter(({ l }) =>
+      const rows = stations.lines.map((l, i) => ({ l, i, n: counts.get(i) ?? 0 })).filter(({ l }) =>
         (!q || l[0].includes(q) || l[1].includes(q)) &&
         (!subFilter.value || l[1] === subFilter.value) &&
         (!typeFilter.value || RAILWAY_CLASS[l[2]] === typeFilter.value))
         .sort((a, b) => b.n - a.n);
       status.textContent = `路線 ${rows.length.toLocaleString()}件（全${stations.meta.lineCount.toLocaleString()}件中）／出典：${stations.meta.source}／取得日：${stations.meta.fetched}`;
-      drawTable(['路線名', '運営会社', '鉄道区分', '事業者種別', '駅数（このデータ内）'],
-        rows.map(({ l, n }) => [l[0], l[1], RAILWAY_CLASS[l[2]] ?? '未確認', INSTITUTION[l[3]] ?? '未確認', n.toLocaleString()]));
+      drawTable(['路線名', '運営会社', '鉄道区分', '事業者種別', '駅数（このデータ内）', '操作'],
+        rows.map(({ l, i, n }) => {
+          const listBtn = el('button', 'button secondary', '駅一覧');
+          listBtn.type = 'button'; listBtn.dataset.export = ''; listBtn.dataset.lineIndex = String(i);
+          return [l[0], l[1], RAILWAY_CLASS[l[2]] ?? '未確認', INSTITUTION[l[3]] ?? '未確認', n.toLocaleString(),
+            actionCell(listBtn, bookmarkButton(l[0], '路線', l[1]))];
+        }));
     } else {
       if (!stations) return;
       const rows = stations.rows.filter((r) => {
         const l = stations!.lines[r[1]]!;
-        return (!q || r[0].includes(q) || l[0].includes(q) || l[1].includes(q)) &&
+        return (exactLineIndex === null || r[1] === exactLineIndex) &&
+          (!q || r[0].includes(q) || l[0].includes(q) || l[1].includes(q)) &&
           (!subFilter.value || l[1] === subFilter.value) &&
           (!typeFilter.value || RAILWAY_CLASS[l[2]] === typeFilter.value);
       });
-      status.textContent = `駅 ${rows.length.toLocaleString()}件（全${stations.meta.count.toLocaleString()}件中）／出典：${stations.meta.source}／取得日：${stations.meta.fetched}`;
-      drawTable(['駅名', '路線名', '運営会社', '鉄道区分', '事業者種別', '緯度・経度', '位置'],
-        rows.map((r) => { const l = stations!.lines[r[1]]!; return [r[0], l[0], l[1], RAILWAY_CLASS[l[2]] ?? '未確認', INSTITUTION[l[3]] ?? '未確認', `${r[2]}, ${r[3]}`, mapLink(r[2], r[3])]; }));
+      const exactLine = exactLineIndex !== null ? stations.lines[exactLineIndex] : undefined;
+      clearLineBtn.style.display = exactLine ? '' : 'none';
+      status.textContent = `${exactLine ? `路線「${exactLine[0]}」（${exactLine[1]}）の駅一覧：` : ''}駅 ${rows.length.toLocaleString()}件（全${stations.meta.count.toLocaleString()}件中）／出典：${stations.meta.source}／取得日：${stations.meta.fetched}`;
+      drawTable(['駅名', '路線名', '運営会社', '鉄道区分', '事業者種別', '緯度・経度', '位置', '操作'],
+        rows.map((r) => { const l = stations!.lines[r[1]]!; return [r[0], l[0], l[1], RAILWAY_CLASS[l[2]] ?? '未確認', INSTITUTION[l[3]] ?? '未確認', `${r[2]}, ${r[3]}`, mapLink(r[2], r[3]),
+          actionCell(bookmarkButton(r[0], '駅', `${l[0]}／${l[1]}`))]; }));
     }
   };
 
-  category.addEventListener('change', () => { limit = 200; setupFilters(); draw(); });
+  category.addEventListener('change', () => { limit = 200; if (category.value !== 'station') { exactLineIndex = null; clearLineBtn.style.display = 'none'; } setupFilters(); draw(); });
+  clearLineBtn.addEventListener('click', () => { exactLineIndex = null; clearLineBtn.style.display = 'none'; limit = 200; draw(); });
+  tableWrap.addEventListener('click', (event) => {
+    const target = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (!target) return;
+    if (target.dataset.lineIndex !== undefined) {
+      exactLineIndex = Number(target.dataset.lineIndex);
+      category.value = 'station'; limit = 200; setupFilters(); draw();
+      return;
+    }
+    const { bookmarkTitle, bookmarkKind, bookmarkNote } = target.dataset;
+    if (bookmarkTitle && bookmarkKind) {
+      const items = loadBookmarks();
+      if (!items.some((b) => b.title === bookmarkTitle && b.kind === bookmarkKind)) {
+        items.unshift({ title: bookmarkTitle, kind: bookmarkKind, note: bookmarkNote ?? '' });
+        localStorage.setItem('japan-mobility-network:bookmarks', JSON.stringify(items));
+        bookmarkKeys().add(`${bookmarkKind}|${bookmarkTitle}`);
+      }
+      target.textContent = 'お気に入り済み';
+    }
+  });
   keyword.addEventListener('input', () => { limit = 200; draw(); });
   subFilter.addEventListener('change', () => { limit = 200; draw(); });
   typeFilter.addEventListener('change', () => { limit = 200; draw(); });
@@ -589,6 +672,7 @@ function renderBookmarks(): void {
         if (!window.confirm(`「${item.title}」を削除しますか？`)) return;
         items = items.filter((x) => x !== item);
         localStorage.setItem(key, JSON.stringify(items));
+        bookmarkKeyCache = null;
         draw();
       });
       row.append(el('span', '', `${item.title}／種類：${item.kind}／メモ：${item.note || '未入力'}`), del);
@@ -599,7 +683,7 @@ function renderBookmarks(): void {
   const form = el('form', 'form');
   const title = el('input', 'input'); title.required = true; title.placeholder = '路線・駅・バス停の名称';
   const kind = el('select', 'input');
-  for (const k of ['路線', '駅', 'バス停', '移動計画', 'その他']) {
+  for (const k of ['路線', '駅', 'バス停', '空港', 'フェリーターミナル', '移動計画', 'その他']) {
     const opt = el('option', '', k); opt.value = k; kind.append(opt);
   }
   const note = el('input', 'input'); note.placeholder = 'メモ・公式URL';
@@ -609,6 +693,7 @@ function renderBookmarks(): void {
     event.preventDefault();
     items.unshift({ title: title.value.trim(), kind: kind.value, note: note.value.trim() });
     localStorage.setItem(key, JSON.stringify(items));
+    bookmarkKeyCache = null;
     draw();
     form.reset();
   });

@@ -52,3 +52,10 @@ test('フェリーターミナル実データと出典表示がある', () => {
   assert.equal(ports.meta.count, 802);
   assert.equal(ports.rows.length, 802);
 });
+test('最寄り駅・路線の駅一覧・お気に入り追加がある', () => {
+  assert.match(main, /最寄り駅（直線距離・参考）/);
+  assert.match(main, /徒歩経路・所要時間・乗換可否は未確認/);
+  assert.match(main, /路線の絞り込みを解除/);
+  assert.match(main, /お気に入りに追加/);
+  assert.match(main, /exactLineIndex/);
+});
